@@ -9,6 +9,7 @@ import org.octopusden.releng.versions.VersionNames;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.octopusden.octopus.releng.JiraComponentVersionProvider.getJiraComponentVersion;
 
@@ -112,6 +113,55 @@ class JiraComponentVersionFormatterTest {
         assertTrue(jiraComponentVersionFormatter.matchesAny(jiraComponentVersion, "2.15.1505.147-1128", false));
         assertTrue(jiraComponentVersionFormatter.matchesAny(jiraComponentVersion, "2.15.1505", false));
         assertFalse(jiraComponentVersionFormatter.matchesAny(jiraComponentVersion, "2", false));
+    }
+
+    // $service and $minor are plain variables here (the computed ones are $serviceC and $minorC), so
+    // a strict match of "2.2.1" against $major.$minor.$service holds.
+    private final JiraComponentVersionFormatter normalizationFormatter =
+            new JiraComponentVersionFormatter(new VersionNames("serviceCBranch", "serviceC", "minorC"));
+
+    @Test
+    void testNormalizationFormatOfShortVersionIsTheMajorFormat() {
+        // "2.2" has fewer parts than the release format, so non-strict normalization falls
+        // through to the major format; its literal replaces the minor part.
+        JiraComponent component = componentWithFormats("$major.0", "$major.$minor.$service", null, "$major", null);
+        assertEquals("$major.0", normalizationFormatter.getNormalizationFormat(component, "2.2", false, false));
+        assertEquals("2.0", normalizationFormatter.normalizeVersion(component, "2.2", false, false));
+    }
+
+    @Test
+    void testNormalizationFormatFollowsTheFormatOrder() {
+        JiraComponent component = componentWithFormats("$major.$minor", "$major.$minor.$service", "$major.$minor.$service.$fix",
+                "$major", "$major.$minor.$service-$fix");
+        assertEquals("$major.$minor.$service-$fix",
+                normalizationFormatter.getNormalizationFormat(component, "2.2.1-3", false, true));
+        assertEquals("$major.$minor.$service.$fix",
+                normalizationFormatter.getNormalizationFormat(component, "2.2.1-3", false, false));
+        assertEquals("$major.$minor.$service",
+                normalizationFormatter.getNormalizationFormat(component, "2.2.1_RC", true, false));
+        assertEquals("$major.$minor.$service",
+                normalizationFormatter.getNormalizationFormat(component, "2.2.1", true, false));
+        assertEquals("$major.$minor",
+                normalizationFormatter.getNormalizationFormat(component, "2.2", false, false));
+    }
+
+    @Test
+    void testNormalizationFormatFallsBackToTheLineFormat() {
+        JiraComponent component = componentWithFormats("$major.$minor", "$major.$minor.$service", null, "$major", null);
+        assertEquals("$major", normalizationFormatter.getNormalizationFormat(component, "2", false, false));
+        assertEquals("2", normalizationFormatter.normalizeVersion(component, "2", false, false));
+    }
+
+    @Test
+    void testNoNormalizationFormat() {
+        JiraComponent component = componentWithFormats("$major.$minor", "$major.$minor.$service", null, null, null);
+        assertNull(normalizationFormatter.getNormalizationFormat(component, "2", true, false));
+        assertNull(normalizationFormatter.normalizeVersion(component, "2", true, false));
+        assertNull(normalizationFormatter.getNormalizationFormat(null, "2.2", false, false));
+    }
+
+    private static JiraComponent componentWithFormats(String major, String release, String build, String line, String hotfix) {
+        return new JiraComponent("C1", "C1", ComponentVersionFormat.create(major, release, build, line, hotfix), null, true, false);
     }
 
     private JiraComponentVersion getJiraComponentVersionWithNullBuildVersion() {

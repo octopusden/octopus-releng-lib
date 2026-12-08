@@ -209,27 +209,37 @@ public class JiraComponentVersionFormatter {
     }
 
     public String normalizeVersion(JiraComponent component, String version, boolean strict, boolean hotfixEnabled) {
+        String format = getNormalizationFormat(component, version, strict, hotfixEnabled);
+        return format == null ? null : numericVersionFactory.create(version).formatVersion(format);
+    }
 
-        if (component != null) {
-            IVersionInfo numericVersion = numericVersionFactory.create(version);
-            if (hotfixEnabled && matchesHotfixVersionFormat(component, version, strict)) {
-                return numericVersion.formatVersion(component.getComponentVersionFormat().getHotfixVersionFormat());
-            }
-            if (matchesBuildVersionFormat(component, version, strict)) {
-                return numericVersion.formatVersion(getBuildVersionFormat(component));
-            }
-            if (matchesRCVersionFormat(component, version, strict)) {
-                return numericVersion.formatVersion(component.getComponentVersionFormat().getReleaseVersionFormat());
-            }
-            if (matchesReleaseVersionFormat(component, version, strict)) {
-                return numericVersion.formatVersion(component.getComponentVersionFormat().getReleaseVersionFormat());
-            }
-            if (matchesMajorVersionFormat(component, version, strict)) {
-                return numericVersion.formatVersion(component.getComponentVersionFormat().getMajorVersionFormat());
-            }
-            if (matchesLineVersionFormat(component, version, strict)) {
-                return numericVersion.formatVersion(getLineVersionFormat(component));
-            }
+    /**
+     * The format {@link #normalizeVersion} formats the version with: the first of the hotfix (when
+     * enabled), build, RC (release), release, major and line formats that the version matches, or
+     * {@code null} when none does.
+     * <p>
+     * A non-strict match only requires the format to have no more variables than the version has
+     * parts, so the format may leave parts of the version out or fill them with a literal. Callers
+     * can format the version with this format to see which of its parts the format keeps.
+     */
+    public String getNormalizationFormat(JiraComponent component, String version, boolean strict, boolean hotfixEnabled) {
+        if (component == null) {
+            return null;
+        }
+        if (hotfixEnabled && matchesHotfixVersionFormat(component, version, strict)) {
+            return component.getComponentVersionFormat().getHotfixVersionFormat();
+        }
+        if (matchesBuildVersionFormat(component, version, strict)) {
+            return getBuildVersionFormat(component);
+        }
+        if (matchesRCVersionFormat(component, version, strict) || matchesReleaseVersionFormat(component, version, strict)) {
+            return component.getComponentVersionFormat().getReleaseVersionFormat();
+        }
+        if (matchesMajorVersionFormat(component, version, strict)) {
+            return component.getComponentVersionFormat().getMajorVersionFormat();
+        }
+        if (matchesLineVersionFormat(component, version, strict)) {
+            return getLineVersionFormat(component);
         }
         return null;
     }
